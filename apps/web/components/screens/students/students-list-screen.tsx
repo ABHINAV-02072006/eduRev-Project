@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { can, type Student } from "@edurev/types";
+import { can, TIER_INFO, TIER_ORDER, type Student, type Tier } from "@edurev/types";
 import { Avatar } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchInput } from "@/components/ui/search-input";
+import { matchesSearch } from "@/lib/search";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { RequirePermission } from "@/components/ui/require-permission";
 import { SignupRequestsPanel } from "@/components/students/signup-requests-panel";
@@ -39,12 +41,16 @@ function StudentsList() {
   const { user } = useAuth();
   const list = useResource<Student[]>("/students");
   const [query, setQuery] = useState("");
+  const [tier, setTier] = useState<Tier | "ALL">("ALL");
   const showEarnings = can(user?.role, "EARNINGS_VIEW_ALL");
   const loading = list.loading;
-  const q = query.trim().toLowerCase();
-  const students = (list.data ?? []).filter(
-    (st) => !q || [st.name, st.email, st.program, st.course ?? "", st.tier.replace("_", " ")].some((v) => v.toLowerCase().includes(q))
+  const q = query.trim();
+  // Search: name, email, Reg. No., course, program, year, tier ("tier 2"), status and skills. Every word must match.
+  const searched = (list.data ?? []).filter((st) =>
+    matchesSearch(q, [st.name, st.email, st.registrationNumber, st.course, st.program, st.year ? `year ${st.year}` : "", st.tier, st.status, ...(st.skills ?? [])])
   );
+  const students = tier === "ALL" ? searched : searched.filter((st) => st.tier === tier);
+  const filtered = q !== "" || tier !== "ALL";
   const refresh = () => list.retry();
 
   return (
@@ -56,15 +62,25 @@ function StudentsList() {
       />
       <SignupRequestsPanel onDecided={refresh} />
       <TierSuggestionsPanel onDecided={refresh} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <input
-          aria-label="Search students"
-          className="w-full max-w-sm rounded-xl border border-brand-border bg-white px-3.5 py-2 text-sm outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue-border"
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name, email, program or tier"
-          value={query}
-        />
-        {!loading && <span className="text-xs text-brand-text-muted">{students.length} of {list.data?.length ?? 0} students</span>}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SearchInput label="Search students" onChange={setQuery} placeholder="Search by name, email, Reg. No., program or skill" value={query} />
+          {!loading && <span className="text-xs text-brand-text-muted">{students.length} of {list.data?.length ?? 0} students</span>}
+        </div>
+        <div aria-label="Filter by official tier" className="flex flex-wrap gap-2" role="group">
+          {(["ALL", ...TIER_ORDER] as const).map((t) => (
+            <button
+              aria-pressed={tier === t}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${tier === t ? "bg-brand-text text-white" : "bg-white text-brand-text-muted ring-1 ring-brand-border hover:text-brand-text"}`}
+              key={t}
+              onClick={() => setTier(t)}
+              type="button"
+            >
+              {t === "ALL" ? "All tiers" : `${TIER_INFO[t].name} (T${TIER_INFO[t].rank})`}
+              {!loading && <span className="ml-1.5 opacity-60">{t === "ALL" ? searched.length : searched.filter((st) => st.tier === t).length}</span>}
+            </button>
+          ))}
+        </div>
       </div>
       <Card className="overflow-hidden border-[#E6E6E6] bg-white shadow-card">
         {loading ? (
@@ -77,7 +93,20 @@ function StudentsList() {
             </Button>
           </div>
         ) : students.length === 0 ? (
-          <p className="p-6 text-center text-sm text-brand-text-muted">{q ? "No student matches that search." : "No students yet. Approved sign-ups appear here."}</p>
+          <div className="flex flex-col items-center gap-3 p-6 text-center text-sm text-brand-text-muted">
+            <p>{filtered ? "No student matches this search or tier." : "No students yet. Approved sign-ups appear here."}</p>
+            {filtered && (
+              <Button
+                onClick={() => {
+                  setQuery("");
+                  setTier("ALL");
+                }}
+                variant="secondary"
+              >
+                Clear search and filters
+              </Button>
+            )}
+          </div>
         ) : (
         <DataTable columns={["Student", "Program", "Official tier", "Training", ...(showEarnings ? ["Verified earnings"] : []), "Status", ""]}>
           {students.map((student) => (

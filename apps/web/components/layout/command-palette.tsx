@@ -8,12 +8,15 @@ import { useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { navigationFor, settingsLinksFor } from "@/lib/navigation";
 import { quickActionsFor, runQuickAction } from "@/lib/quick-actions";
+import { matchesSearch } from "@/lib/search";
 
 interface Entry {
   id: string;
   group: "Actions" | "Pages" | "Students" | "Opportunities";
   label: string;
   hint?: string;
+  /** Extra words the search matches but doesn't show (email, Reg. No., skills, company). */
+  keywords?: (string | undefined)[];
   icon: ReactNode;
   run: () => void;
 }
@@ -90,6 +93,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         group: "Students",
         label: s.name,
         hint: `${s.program} · ${s.tier.replace("_", " ")}`,
+        keywords: [s.email, s.registrationNumber, s.course, ...(s.skills ?? [])],
         icon: <IconStudents size={16} />,
         run: go(`/students/${s.id}`),
       })),
@@ -98,6 +102,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         group: "Opportunities",
         label: o.project,
         hint: `${o.company} · ${o.status.replace("_", " ").toLowerCase()}`,
+        keywords: [o.client, o.category, o.requiredTier, ...o.skills],
         icon: <IconBriefcase size={16} />,
         run: go(`/opportunities/${o.id}`),
       })),
@@ -106,8 +111,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [user?.role, students, opportunities, pathname]);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const matched = q ? entries.filter((e) => `${e.label} ${e.hint ?? ""}`.toLowerCase().includes(q)) : entries.filter((e) => e.group === "Actions" || e.group === "Pages");
+    const q = query.trim();
+    const matched = q ? entries.filter((e) => matchesSearch(q, [e.label, e.hint, ...(e.keywords ?? [])])) : entries.filter((e) => e.group === "Actions" || e.group === "Pages");
     return matched.slice(0, 12);
   }, [entries, query]);
 
