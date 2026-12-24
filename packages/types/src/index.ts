@@ -72,6 +72,8 @@ export interface TierSuggestion { id: string; studentId: string; studentName: st
 export interface HealthStatus { status: "ok"; service: string; db: "connected" | "mock"; }
 
 /* ---------------- Messages ---------------- */
+/** The account that sends automatic reminders and notices (deadlines, tier changes, certificates). Its threads show under "Updates". */
+export const SYSTEM_USER_ID = "usr-system";
 export type ConversationKind = "DIRECT" | "ANNOUNCEMENT";
 export type MessagePriority = "NORMAL" | "IMPORTANT";
 /** Who a new message goes to. Selected students each get a private DIRECT thread; groups get one ANNOUNCEMENT. */

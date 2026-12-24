@@ -1,4 +1,4 @@
-import type { Allocation, Opportunity, Student, User } from "@edurev/types";
+import { SYSTEM_USER_ID, type Allocation, type Opportunity, type Student, type User } from "@edurev/types";
 import { createdDuringTests, trackingTestRecords } from "../utils/test-tracking.js";
 import { allocations as mockAllocations, opportunities as mockOpportunities, students as mockStudents } from "@edurev/mock-data";
 import { isDbConnected } from "../config/db.js";
@@ -81,7 +81,7 @@ export async function activeStudents(): Promise<Student[]> {
 }
 
 /** Reminders and automatic notes come from this account. It owns the threads, so no staff inbox fills up with them. */
-export const SYSTEM_ACTOR: Omit<User, "passwordHash"> = { id: "usr-system", name: "REVALANCHE reminders", email: "system@revalanche.local", role: "ADMINISTRATOR" };
+export const SYSTEM_ACTOR: Omit<User, "passwordHash"> = { id: SYSTEM_USER_ID, name: "REVALANCHE reminders", email: "system@revalanche.local", role: "ADMINISTRATOR" };
 
 /** Best effort: a failed reminder never breaks the action that caused it. */
 export async function notifyStudent(studentId: string, subject: string, body: string, important = false): Promise<boolean> {
