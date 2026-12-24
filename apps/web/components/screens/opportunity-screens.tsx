@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TierBadge } from "@/components/ui/tier-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { SearchInput } from "@/components/ui/search-input";
+import { matchesSearch } from "@/lib/search";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { BidDesk } from "@/components/opportunities/bid-desk";
@@ -26,10 +28,29 @@ import { IconBriefcase, IconPlus, IconArrowRight, IconBuilding } from "@/compone
 // and empty states (never demo data mixed in). B7: the facts a student needs before bidding are on the card and page.
 
 type OpportunityFilter = "ALL" | "OPEN" | "UNDER_REVIEW" | "ALLOCATED" | "CLOSED" | "MY_TIER";
+type OpportunitySort = "UPDATED" | "CLOSING" | "BUDGET";
 
 const tierRank = (tier: Tier) => Number(tier.split("_")[1]);
 const takesBids = (o: Opportunity) => o.status === "OPEN" || o.status === "UNDER_REVIEW";
 const safeDate = (value?: string) => (value && !Number.isNaN(Date.parse(value)) ? formatDate(value) : "date not set");
+const timeOf = (value?: string) => {
+  const t = value ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(t) ? null : t;
+};
+
+/** Search: project, company, client, category, skills, tier ("tier 2"), status and description. */
+const searchFields = (o: Opportunity) => [o.project, o.title, o.company, o.client, o.category, o.requiredTier, o.status, o.description, ...o.skills];
+
+/** Sorts a copy. "Closing soonest" puts work that still takes bids first (bidsCloseAt, else the client's deadline). */
+function sortOpportunities(list: Opportunity[], sort: OpportunitySort): Opportunity[] {
+  const copy = [...list];
+  if (sort === "BUDGET") return copy.sort((a, b) => b.budget - a.budget);
+  if (sort === "CLOSING") {
+    const closes = (o: Opportunity) => (takesBids(o) ? (timeOf(o.bidsCloseAt ?? o.deadline) ?? Infinity) : Infinity);
+    return copy.sort((a, b) => closes(a) - closes(b));
+  }
+  return copy.sort((a, b) => (timeOf(b.updatedAt) ?? 0) - (timeOf(a.updatedAt) ?? 0));
+}
 
 /** "Bids close in 3 days" / "Bids close today" / null, from bidsCloseAt or else the client's deadline. */
 function closingLabel(o: Opportunity): { text: string; urgent: boolean } | null {
@@ -52,12 +73,16 @@ export function OpportunitiesScreen() {
   const myTier = me.data?.[0]?.tier ?? null;
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<OpportunityFilter>("ALL");
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<OpportunitySort>("UPDATED");
 
   useQuickAction("new-opportunity", () => {
     if (canCreate) setCreating(true);
   });
 
-  const all = list.data ?? [];
+  // Search first, then the status chips (their counts follow the search), then the sort.
+  const all = (list.data ?? []).filter((o) => matchesSearch(query, searchFields(o)));
+  const searching = query.trim() !== "";
   const matches = (o: Opportunity, f: OpportunityFilter) =>
     f === "ALL" ? true : f === "MY_TIER" ? Boolean(myTier) && takesBids(o) && tierRank(myTier!) >= tierRank(o.requiredTier) : o.status === f;
   const filters: { id: OpportunityFilter; label: string }[] = [
@@ -68,7 +93,10 @@ export function OpportunitiesScreen() {
     { id: "CLOSED", label: "Closed" },
     ...(isStudent && myTier ? [{ id: "MY_TIER" as const, label: "Matches my tier" }] : []),
   ];
-  const visible = all.filter((o) => matches(o, filter));
+  const visible = sortOpportunities(
+    all.filter((o) => matches(o, filter)),
+    sort
+  );
 
   return (
     <div className="space-y-7">
@@ -85,6 +113,29 @@ export function OpportunitiesScreen() {
         eyebrow="Opportunities"
         title={isStudent ? "Find work" : "Opportunities"}
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SearchInput label="Search opportunities" onChange={setQuery} placeholder="Search by project, company, skill or tier" value={query} />
+        <div className="flex items-center gap-3">
+          {!list.loading && searching && (
+            <span className="text-xs text-brand-text-muted">
+              {visible.length} of {list.data?.length ?? 0} opportunities
+            </span>
+          )}
+          <label className="flex items-center gap-2 text-xs font-semibold text-brand-text-muted">
+            Sort
+            <select
+              className="rounded-xl border border-brand-border bg-white px-2.5 py-2 text-xs font-semibold text-brand-text outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue-border"
+              onChange={(e) => setSort(e.target.value as OpportunitySort)}
+              value={sort}
+            >
+              <option value="UPDATED">Recently updated</option>
+              <option value="CLOSING">Closing soonest</option>
+              <option value="BUDGET">Budget: high to low</option>
+            </select>
+          </label>
+        </div>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         {filters.map((f) => (
@@ -120,11 +171,24 @@ export function OpportunitiesScreen() {
           </Button>
         </Card>
       ) : visible.length === 0 ? (
-        <EmptyState
-          description={filter === "ALL" ? (canCreate ? "Publish the first one with “Add an opportunity”." : "New client work will appear here when staff publish it.") : "Nothing matches this filter right now."}
-          icon={<IconBriefcase size={22} />}
-          title={filter === "ALL" ? "No opportunities yet" : "No matches"}
-        />
+        searching ? (
+          <EmptyState
+            action={
+              <Button onClick={() => setQuery("")} variant="secondary">
+                Clear search
+              </Button>
+            }
+            description={`Nothing matches “${query.trim()}”${filter === "ALL" ? "" : " with this filter"}. Try a skill, a company or a tier such as “tier 2”.`}
+            icon={<IconBriefcase size={22} />}
+            title="No matches"
+          />
+        ) : (
+          <EmptyState
+            description={filter === "ALL" ? (canCreate ? "Publish the first one with “Add an opportunity”." : "New client work will appear here when staff publish it.") : "Nothing matches this filter right now."}
+            icon={<IconBriefcase size={22} />}
+            title={filter === "ALL" ? "No opportunities yet" : "No matches"}
+          />
+        )
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {visible.map((o) => {

@@ -5,6 +5,7 @@ import { isDbConnected } from "../config/db.js";
 import { AllocationModel, OpportunityModel } from "../models/index.js";
 import { getEarningsService } from "./earnings.service.js";
 import { getStudentByIdService, getStudentTrainingService } from "./student.service.js";
+import { trustFactsFor } from "./trust.service.js";
 
 /** Everything the badges and the portfolio need, gathered once (both data modes). */
 async function gather(studentId: string) {
@@ -50,6 +51,8 @@ export async function getPortfolioService(studentId: string): Promise<Portfolio 
   if (!data) return null;
   const { student, allocations, opportunities, onTime, trainingConfirmed, badges } = data;
 
+  // Phase 6 (docs/modules/trust.md): the valid certificate code, and client feedback only when the student chose to show it
+  const trust = await trustFactsFor(student.id, allocations.map((a) => a.opportunityId));
   const deliveries: PortfolioDelivery[] = allocations
     .map((a) => {
       const opp = opportunities.find((o) => o.id === a.opportunityId);
@@ -60,6 +63,8 @@ export async function getPortfolioService(studentId: string): Promise<Portfolio 
         skills: opp?.skills ?? [],
         deliveredAt: a.deliveredAt,
         onTime: Boolean(a.onTime),
+        ...(trust.certificates.has(a.opportunityId) ? { certificateCode: trust.certificates.get(a.opportunityId) } : {}),
+        ...(clientFeedbackFor(trust.feedback.get(a.opportunityId))),
       };
     })
     .sort((a, b) => String(b.deliveredAt ?? "").localeCompare(String(a.deliveredAt ?? "")));
@@ -86,4 +91,10 @@ export async function getPortfolioService(studentId: string): Promise<Portfolio 
     deliveries,
     badges,
   };
+}
+
+/** Only what the portfolio shows: the ratings, comment and who gave them (never when it was submitted). */
+function clientFeedbackFor(f: { quality: number; communication: number; comment?: string; reviewerName: string; reviewerRole?: string } | undefined) {
+  if (!f) return {};
+  return { clientFeedback: { quality: f.quality, communication: f.communication, reviewerName: f.reviewerName, ...(f.comment ? { comment: f.comment } : {}), ...(f.reviewerRole ? { reviewerRole: f.reviewerRole } : {}) } };
 }

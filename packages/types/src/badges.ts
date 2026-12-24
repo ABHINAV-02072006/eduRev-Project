@@ -78,7 +78,7 @@ export function computeBadges(input: BadgeInput): Badge[] {
 }
 
 /** A student's portfolio: what they can show to others. No money, CGPA, phone or email. */
-export interface PortfolioDelivery { title: string; client?: string; category?: string; skills: string[]; deliveredAt?: string; onTime: boolean }
+export interface PortfolioDelivery { title: string; client?: string; category?: string; skills: string[]; deliveredAt?: string; onTime: boolean; /** T2: the valid certificate for this delivery (anyone can check it on /verify). */ certificateCode?: string; /** T1: the client's feedback, only when the student chose to show it. */ clientFeedback?: { quality: number; communication: number; comment?: string; reviewerName: string; reviewerRole?: string } }
 export interface Portfolio {
   student: { id: string; name: string; initials: string; photoUrl?: string; bio?: string; program: string; course: string; year: number; tier: Tier; skills: string[]; links: { label: string; url: string }[] };
   stats: { deliveriesConfirmed: number; onTimeRate: number; trainingConfirmed: number };

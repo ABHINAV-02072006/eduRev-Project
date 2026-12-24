@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { InstallAppCard } from "@/components/pwa/install-app-card";
 import { IconArrowRight, IconShield } from "@/components/ui/icons";
 import { useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
@@ -28,6 +29,7 @@ export function AccountSettingsScreen() {
         <PreferencesCard />
         <PasswordCard />
         <SessionsCard />
+        <InstallAppCard />
       </div>
     </div>
   );

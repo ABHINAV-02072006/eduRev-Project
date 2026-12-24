@@ -1,4 +1,4 @@
-import type { ActivityEntry } from "@edurev/types";
+import type { ActivityEntry, Certificate, ClientFeedback } from "@edurev/types";
 import mongoose, { Schema } from "mongoose";
 import type {
   HelpRequest,
@@ -731,3 +731,69 @@ activitySchema.index({ at: -1 });
 activitySchema.index({ studentId: 1, at: -1 });
 activitySchema.index({ action: 1, at: -1 });
 export const ActivityModel = mongoose.models.Activity || mongoose.model<ActivityEntry>("Activity", activitySchema);
+
+// Phase 6 (docs/modules/trust.md) ------------------------------------------------------------------------------
+// T2: one certificate per confirmed delivery. The facts are copied at issue; a revoked certificate stays revoked.
+const certificateSchema = new Schema<Certificate>(
+  {
+    code: { type: String, required: true, unique: true },
+    opportunityId: { type: String, required: true, unique: true },
+    studentId: { type: String, required: true, index: true },
+    studentName: { type: String, required: true },
+    projectTitle: { type: String, required: true },
+    client: { type: String },
+    category: { type: String },
+    skills: { type: [String], default: [] },
+    deliveredAt: { type: String, required: true },
+    onTime: { type: Boolean, required: true },
+    tierAtIssue: { type: String, required: true },
+    issuedAt: { type: String, required: true },
+    issuedBy: { type: String, required: true },
+    revokedAt: { type: String },
+    revokedBy: { type: String },
+    revokeReason: { type: String },
+  },
+  { timestamps: false }
+);
+export const CertificateModel = mongoose.models.Certificate || mongoose.model<Certificate>("Certificate", certificateSchema);
+
+/**
+ * T1: the client feedback for one delivered project. Only a SHA-256 hash of the link's token is stored, so the link
+ * can't be rebuilt from the database; re-issuing replaces the hash (the old link stops working).
+ */
+export interface ClientFeedbackDocument {
+  opportunityId: string;
+  studentId: string;
+  tokenHash?: string;
+  createdAt?: string;
+  createdBy?: string;
+  expiresAt?: string;
+  revokedAt?: string;
+  revokedBy?: string;
+  feedback?: ClientFeedback;
+  showOnPortfolio: boolean;
+}
+const clientFeedbackSchema = new Schema<ClientFeedbackDocument>(
+  {
+    opportunityId: { type: String, required: true, unique: true },
+    studentId: { type: String, required: true, index: true },
+    tokenHash: { type: String, unique: true, sparse: true },
+    createdAt: { type: String },
+    createdBy: { type: String },
+    expiresAt: { type: String },
+    revokedAt: { type: String },
+    revokedBy: { type: String },
+    feedback: {
+      _id: false,
+      quality: { type: Number },
+      communication: { type: Number },
+      comment: { type: String },
+      reviewerName: { type: String },
+      reviewerRole: { type: String },
+      submittedAt: { type: String },
+    },
+    showOnPortfolio: { type: Boolean, default: false },
+  },
+  { timestamps: false }
+);
+export const ClientFeedbackModel = mongoose.models.ClientFeedback || mongoose.model<ClientFeedbackDocument>("ClientFeedback", clientFeedbackSchema);

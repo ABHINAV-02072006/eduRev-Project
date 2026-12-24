@@ -12,6 +12,9 @@ import { TierBadge } from "@/components/ui/tier-badge";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate } from "@/lib/format";
 import { useResource } from "@/lib/use-resource";
+import { CertificatesCard } from "@/components/trust/certificates-card";
+import { Stars } from "@/components/trust/stars";
+import { IconCheckCircle } from "@/components/ui/icons";
 
 /** /portfolio: the signed-in student's own portfolio. */
 export function MyPortfolioScreen() {
@@ -125,6 +128,34 @@ export function PortfolioScreen({ studentId }: { studentId: string }) {
                   <p className="mt-0.5 text-xs text-brand-text-muted">
                     {[d.client, d.category, d.deliveredAt ? formatDate(d.deliveredAt) : null].filter(Boolean).join(" · ")}
                   </p>
+                  {d.certificateCode && (
+                    <a
+                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"
+                      href={`/verify/${d.certificateCode}`}
+                      rel="noopener"
+                      target="_blank"
+                      title="Anyone can check this certificate"
+                    >
+                      <IconCheckCircle size={12} /> Verified certificate <span className="num font-semibold">{d.certificateCode}</span>
+                    </a>
+                  )}
+                  {d.clientFeedback && (
+                    <figure className="mt-2 rounded-lg bg-brand-bg px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-brand-text-muted">
+                        <span className="flex items-center gap-1.5">
+                          Quality <Stars label="Quality" size={13} value={d.clientFeedback.quality} />
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          Communication <Stars label="Communication" size={13} value={d.clientFeedback.communication} />
+                        </span>
+                      </div>
+                      {d.clientFeedback.comment && <blockquote className="mt-1 text-xs italic text-brand-text">“{d.clientFeedback.comment}”</blockquote>}
+                      <figcaption className="mt-0.5 text-[11px] text-brand-text-muted">
+                        Client: {d.clientFeedback.reviewerName}
+                        {d.clientFeedback.reviewerRole ? `, ${d.clientFeedback.reviewerRole}` : ""}
+                      </figcaption>
+                    </figure>
+                  )}
                   {d.skills.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {d.skills.map((s) => (
@@ -141,6 +172,7 @@ export function PortfolioScreen({ studentId }: { studentId: string }) {
         </Card>
 
         <div className="space-y-6">
+          <CertificatesCard studentId={student.id} />
           <Card className="p-6">
             <h2 className="font-bold text-brand-text">Skills</h2>
             {student.skills.length === 0 ? (
