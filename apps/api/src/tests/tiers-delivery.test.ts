@@ -12,6 +12,7 @@ import {
 import { isDbConnected } from "../config/db.js";
 import { AcademicSnapshotModel, AllocationModel, HourLogModel, OpportunityModel, StudentModel } from "../models/index.js";
 import { deleteTierSuggestionsForStudent } from "../services/onboarding.service.js";
+import { closeDeliveredOpportunitiesService } from "../services/sla.service.js";
 import { createToken, makeClient, startTestServer, stopTestServer, type TestUser } from "./helpers.js";
 
 const SID = "stu-test-tiers";
@@ -207,6 +208,11 @@ describe("Tier Rules, Academic Record & Delivery Suite", () => {
       assert.strictEqual((await asSelf("GET", `/students/${SID}`)).json.data.projectsCompleted, before + 1);
 
       assert.strictEqual((await call("POST", `/opportunities/${OPP_MAIN}/delivery`, { as: "coordinator" })).status, 409, "no double counting");
+
+      // DEL-CLOSE: delivered work leaves the "Allocated" list; closed with no reason (not a staff close)
+      const opp = (await call("GET", `/opportunities/${OPP_MAIN}`, { as: "analyst" })).json.data;
+      assert.strictEqual(opp.status, "CLOSED");
+      assert.strictEqual(opp.closedReason, undefined);
     });
 
     it("marks work delivered after its due date as late", async () => {
@@ -215,6 +221,16 @@ describe("Tier Rules, Academic Record & Delivery Suite", () => {
       assert.strictEqual(res.json.data.onTime, false);
       assert.strictEqual(res.json.record.completed, 6);
       assert.strictEqual(res.json.record.onTimeRate, 83);
+      assert.strictEqual((await call("GET", `/opportunities/${OPP_LATE}`, { as: "analyst" })).json.data.status, "CLOSED", "late work closes too");
+    });
+
+    it("closes older delivered work that still shows as Allocated, once, and leaves undelivered work alone", async () => {
+      const statusOf = async (id: string) => (await call("GET", `/opportunities/${id}`, { as: "analyst" })).json.data.status;
+      for (const id of PAST_IDS) assert.strictEqual(await statusOf(id), "ALLOCATED", "delivered before the rule");
+      assert.strictEqual(await closeDeliveredOpportunitiesService([SID]), PAST_IDS.length);
+      for (const id of PAST_IDS) assert.strictEqual(await statusOf(id), "CLOSED");
+      assert.strictEqual(await closeDeliveredOpportunitiesService([SID]), 0, "safe to run again");
+      assert.strictEqual(await statusOf(OPP_UNALLOCATED), "ALLOCATED", "no completed allocation → unchanged");
     });
 
     it("withdraws a pending suggestion once its criteria are no longer met", async () => {

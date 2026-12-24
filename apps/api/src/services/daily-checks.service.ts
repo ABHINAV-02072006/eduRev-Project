@@ -4,7 +4,7 @@ import { escalateHelpRequestsService } from "./help.service.js";
 import { autoCheckinsService } from "./hours.service.js";
 import { evaluateTierSuggestionService, listTierSuggestionsService } from "./onboarding.service.js";
 import { recordDailyRunService } from "./safeguard.service.js";
-import { sendSlaRemindersService } from "./sla.service.js";
+import { closeDeliveredOpportunitiesService, sendSlaRemindersService } from "./sla.service.js";
 
 // Phase 4 (G12): the daily checks. Every step is idempotent (safe to run any number of times, even two at once),
 // so the server simply runs them every hour. Doc: docs/modules/sla-and-delivery.md §2.4
@@ -18,6 +18,8 @@ export interface DailyCheckSummary {
   unverifiedSignupsDeleted?: number;
   /** Sign-up details (SD-10): students moved to their current year of study (1 July). */
   yearsOfStudyUpdated?: number;
+  /** DEL-CLOSE: delivered work whose opportunity still showed as Allocated, now closed. */
+  deliveredOpportunitiesClosed?: number;
 }
 
 /**
@@ -27,6 +29,7 @@ export interface DailyCheckSummary {
  * 4. H2: pending tier suggestions whose criteria are no longer met → withdrawn by the system.
  * 5. Email codes (VERIFY-02): sign-ups that never verified their email within 24 h → deleted (full runs only).
  * 6. Sign-up details (SD-10): year of study recalculated from the admission year (rolls over on 1 July).
+ * 7. DEL-CLOSE: opportunities whose work was delivered but still show as Allocated → closed (older records).
  * `onlyStudentIds` limits a run to some students (an Administrator re-checking one student, and the tests).
  */
 export async function runDailyChecks(options: { now?: Date; onlyStudentIds?: string[] } = {}): Promise<DailyCheckSummary> {
@@ -62,6 +65,10 @@ export async function runDailyChecks(options: { now?: Date; onlyStudentIds?: str
 
   await step("years of study", async () => {
     summary.yearsOfStudyUpdated = await refreshYearsOfStudyService(now, scope);
+  });
+
+  await step("delivered opportunities", async () => {
+    summary.deliveredOpportunitiesClosed = await closeDeliveredOpportunitiesService(scope);
   });
 
   if (!scope) {

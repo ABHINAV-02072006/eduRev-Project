@@ -331,7 +331,39 @@ export async function completeAllocation(opportunityId: string, confirmedBy: str
     const student = mockStudents.find((s) => s.id === saved.studentId);
     if (student) student.projectsCompleted += 1;
   }
+  await closeDeliveredOpportunity(opportunityId);
   return saved;
+}
+
+/**
+ * DEL-CLOSE: delivered work leaves the "Allocated" list. The opportunity moves ALLOCATED → CLOSED (conditional,
+ * so a repeat does nothing) with no `closedReason`, the same way a cancelled project closes; the project page
+ * still shows the delivered project. `allocatedStudentId` stays, so the delivery record is unchanged.
+ */
+async function closeDeliveredOpportunity(opportunityId: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  if (isDbConnected()) {
+    const result = await OpportunityModel.updateOne({ id: opportunityId, status: "ALLOCATED" }, { $set: { status: "CLOSED", updatedAt: now } });
+    return result.modifiedCount > 0;
+  }
+  const opp = mockGetOpportunity(opportunityId);
+  if (!opp || opp.status !== "ALLOCATED") return false;
+  Object.assign(opp, { status: "CLOSED", updatedAt: now });
+  return true;
+}
+
+/**
+ * DEL-CLOSE backfill (daily checks): work accepted before this rule still shows as ALLOCATED. Closes every
+ * opportunity whose allocation is COMPLETED. Idempotent; `onlyStudentIds` limits it to some students.
+ */
+export async function closeDeliveredOpportunitiesService(onlyStudentIds?: string[]): Promise<number> {
+  const scope = onlyStudentIds ? { studentId: { $in: onlyStudentIds } } : {};
+  const delivered: Allocation[] = isDbConnected()
+    ? await AllocationModel.find({ status: "COMPLETED", ...scope }, { opportunityId: 1, studentId: 1 }).lean<Allocation[]>()
+    : mockAllocations.filter((a) => a.status === "COMPLETED" && (!onlyStudentIds || onlyStudentIds.includes(a.studentId)));
+  let closed = 0;
+  for (const a of delivered) if (await closeDeliveredOpportunity(a.opportunityId)) closed++;
+  return closed;
 }
 
 /**
