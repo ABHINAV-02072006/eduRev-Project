@@ -20,6 +20,9 @@ export const ACTIVITY_ACTIONS = [
   "TRAINING_CONFIRMED",
   "SETTINGS_CHANGED",
   "SESSIONS_ENDED",
+  "CERTIFICATE_REVOKED",
+  "FEEDBACK_LINK_CREATED",
+  "FEEDBACK_LINK_REVOKED",
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
 
@@ -42,6 +45,9 @@ export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   TRAINING_CONFIRMED: "Training confirmed",
   SETTINGS_CHANGED: "Settings changed",
   SESSIONS_ENDED: "Signed out everywhere",
+  CERTIFICATE_REVOKED: "Certificate revoked",
+  FEEDBACK_LINK_CREATED: "Client feedback link created",
+  FEEDBACK_LINK_REVOKED: "Client feedback link revoked",
 };
 
 export interface ActivityEntry {
@@ -55,7 +61,7 @@ export interface ActivityEntry {
   summary: string;
   reason?: string;
   studentId?: string;
-  targetType?: "student" | "opportunity" | "earning" | "signup" | "settings" | "user";
+  targetType?: "student" | "opportunity" | "earning" | "signup" | "settings" | "user" | "certificate";
   targetId?: string;
   before?: string;
   after?: string;

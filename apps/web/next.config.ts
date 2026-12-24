@@ -18,6 +18,8 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
+  "worker-src 'self'", // installable app: /sw.js (docs/modules/pwa.md)
+  "manifest-src 'self'",
 ].join("; ");
 
 const nextConfig: NextConfig = {

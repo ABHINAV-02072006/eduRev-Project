@@ -114,3 +114,4 @@ export * from "./recommend";
 import type { SignupCatalog } from "./signup-catalog";
 
 export * from "./badges";
+export * from "./trust";

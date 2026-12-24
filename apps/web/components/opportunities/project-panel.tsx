@@ -8,6 +8,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { IconCalendar, IconCheckCircle, IconClock, IconExternalLink, IconFileText, IconSend } from "@/components/ui/icons";
 import { SlaChip } from "@/components/safeguards/sla-chip";
+import { DeliveryTrustPanel } from "@/components/trust/delivery-trust-panel";
 import { useApi } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { celebrate } from "@/lib/celebrate";
@@ -306,6 +307,9 @@ export function ProjectPanel({ opportunity }: { opportunity: Opportunity }) {
           )}
         </Section>
       )}
+
+      {/* Phase 6 (docs/modules/trust.md): certificate + client feedback once the delivery is confirmed */}
+      {allocation.status === "COMPLETED" && <DeliveryTrustPanel isOwner={isOwner} opportunity={opportunity} />}
 
       {events.length > 0 && (
         <Section

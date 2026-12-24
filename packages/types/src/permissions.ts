@@ -81,6 +81,14 @@ export const PERMISSIONS = {
   /* ---- E1: activity log (docs/modules/activity-log.md) ---- */
   /** The institution-wide activity log: who changed what, when and why (tiers, overrides, CGPA, decisions, settings). */
   ACTIVITY_VIEW: ["DEAN", "ADMINISTRATOR"],
+
+  /* ---- Phase 6: trust features (docs/modules/trust.md) ---- */
+  /** T2: issue the certificate for a confirmed delivery. A student only for work they delivered (checked from the token). */
+  CERTIFICATE_ISSUE: ["STUDENT", "BID_DESK_ANALYST", "CELL_COORDINATOR", "ADMINISTRATOR"],
+  /** T2: revoke a certificate, with a reason (the public verify page then says "Revoked"). */
+  CERTIFICATE_REVOKE: ["CELL_COORDINATOR", "ADMINISTRATOR"],
+  /** T1: create, re-issue or revoke the one-time feedback link for a delivered project (the staff who confirm deliveries). */
+  CLIENT_FEEDBACK_REQUEST: ["BID_DESK_ANALYST", "CELL_COORDINATOR", "ADMINISTRATOR"],
 } satisfies Record<string, readonly Role[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
