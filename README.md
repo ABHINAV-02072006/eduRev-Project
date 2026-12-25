@@ -12,7 +12,8 @@
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
 ![Tailwind](https://img.shields.io/badge/Tailwind_CSS-3-06B6D4?logo=tailwindcss&logoColor=white)
-![Tests](https://img.shields.io/badge/API_tests-288-2ea44f)
+![Tests](https://img.shields.io/badge/API_tests-325-2ea44f)
+![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)
 [![CI](https://github.com/ItsShivam05/edRev/actions/workflows/ci.yml/badge.svg)](https://github.com/ItsShivam05/edRev/actions/workflows/ci.yml)
 
 **Live demo:** [edrev.vercel.app](https://edrev.vercel.app) · API: [edrev.onrender.com](https://edrev.onrender.com/api/health)
@@ -26,12 +27,13 @@
 ## Table of contents
 
 - [About](#about)
+- [What's new](#whats-new)
 - [Features](#features)
 - [Screenshots](#screenshots)
 - [Architecture](#architecture)
 - [Workflows](#workflows)
   - [Student journey](#student-journey) · [Sign-up and approval](#sign-up-and-approval) · [Tiers](#tiers) · [Academic safeguards](#academic-safeguards)
-  - [Allocation and suggested order](#allocation-and-suggested-order) · [Delivery and deadlines](#delivery-and-deadlines) · [Earnings](#earnings) · [Messages and notifications](#messages-and-notifications)
+  - [Allocation and suggested order](#allocation-and-suggested-order) · [Delivery and deadlines](#delivery-and-deadlines) · [Certificates and client feedback](#certificates-and-client-feedback) · [Earnings](#earnings) · [Messages and notifications](#messages-and-notifications)
 - [Trust, security and privacy](#trust-security-and-privacy)
 - [Data model](#data-model)
 - [Roles](#roles)
@@ -52,6 +54,18 @@ EduRev (REVALANCHE) is a role-based college workspace. Students train, bid on cu
 
 > The institution takes **no commission**, there is **no payment gateway**, platform passwords or API keys are **never stored**, and there is **no public earnings leaderboard**.
 
+## What's new
+
+| | |
+| --- | --- |
+| 📜 **Delivery certificates** | Confirmed work gets a certificate (`RV-XXXX-XXXX-XXXX`) with a QR code; anyone can scan it to check it is real on the public `/verify` page |
+| ⭐ **Client feedback** | Staff send the client a one-time link; the student chooses whether the feedback shows on their portfolio |
+| 📱 **Installable app** | Add REVALANCHE to the home screen or desktop like an app; a branded page shows when offline |
+| 🔍 **Search** | Find opportunities and students by any words; the Ctrl+K command bar searches too |
+| 💬 **Tidier messages** | My Messages is split into **Messages**, **Announcements** and **Updates** (automatic reminders), grouped by date, with important announcements pinned |
+| 🌙 **Dark mode, badges, portfolio** | A dark theme, achievement badges earned from real facts, and a portfolio page of verified work |
+| ✅ **Delivered work closes** | Accepting a delivery moves the opportunity to Closed, so it no longer shows under Allocated |
+
 ## Features
 
 ### For students
@@ -62,7 +76,10 @@ EduRev (REVALANCHE) is a role-based college workspace. Students train, bid on cu
 | 💼 **Find work and bid** | Curated opportunities with tier, skills and a bid countdown; "Before you bid" shows whether you could be allocated and why; one bid per opportunity, optional PDF proposal |
 | 🚀 **Deliver** | Milestones per deliverable, kick-off clock, optional work timer, submissions, extension or hand-back requests, live deadline status |
 | 💰 **Earnings** | Log earnings in 8 currencies; the rupee value uses the institution's exchange rates; a corrected copy can be sent after a rejection |
-| 🔔 **Stay informed** | Messages when work is allocated, an earning is decided or a tier changes; a notification bell |
+| 🔔 **Stay informed** | Messages, Announcements and Updates tabs; messages when work is allocated, an earning is decided or a tier changes; a notification bell |
+| 🏅 **Portfolio and badges** | A portfolio of confirmed work, skills and links (never money, CGPA or contact details); badges calculated from facts, never ranked |
+| 📜 **Certificates** | Issue a certificate for delivered work, print it as A4 and share its QR code; show client feedback after opting in |
+| 🌙 **Your way** | Dark mode, reduced motion, install as an app |
 
 ### For staff and the institution
 | | |
@@ -74,6 +91,8 @@ EduRev (REVALANCHE) is a role-based college workspace. Students train, bid on cu
 | 📜 **Activity log** | Who changed what, when and why: tiers, overrides, CGPA, decisions, allocations, sign-ups, settings. Filter, page and export as CSV |
 | 📊 **Analytics and reports** | Placement rate, win rate, time to allocate, on-time delivery, time to verify; a downloadable report that hides any group smaller than 5 students |
 | ⚙️ **Institution settings** | Course and program list, exchange rates, safeguard limits, sign-up domains, and a system status card, all without code changes |
+| 🔍 **Search** | Search the Opportunities and Students lists (every word must match), or jump anywhere with Ctrl+K |
+| 🤝 **Trust** | Issue or revoke delivery certificates (with a reason), request client feedback by one-time link |
 
 ## Screenshots
 
@@ -152,6 +171,20 @@ Agreed limits: 10 h a week in term (20 h in breaks), 75% attendance, projects at
 
 The deadline state (not started, on track, at risk, overdue, submitted, paused, waiting for a decision, delivered) is **calculated when read, never stored**, so it can't go stale. Reminders (48 h, 24 h, at risk, overdue) are sent once each. If a student asked for an extension or to hand the work back *before* the deadline, the project shows **Waiting for a decision** instead of overdue and doesn't count toward the cool-down until staff decide. Rules live in [`packages/types/src/sla.ts`](packages/types/src/sla.ts).
 
+Accepting or confirming a delivery closes the opportunity (`ALLOCATED → CLOSED`), so finished work moves out of the Allocated list. A daily check also closes older delivered work.
+
+### Certificates and client feedback
+
+```text
+Delivery confirmed → Issue certificate → RV-XXXX-XXXX-XXXX + QR code → anyone scans → /verify/<code> (live from the database)
+```
+
+- **Certificate code:** 12 random characters (no look-alike letters such as I, L, O, U), one certificate per project (unique index), so two clicks can't create two.
+- **QR code:** drawn by the `qrcode` library as an SVG, pointing at the site's own `/verify/<code>` page. The certificate prints as an A4 landscape page.
+- **Verify page:** public and rate-limited. It shows the student's name, the project, the skills, the delivery date (on time or not) and whether the certificate is valid or revoked. It never shows money, CGPA, contact details or the revoke reason.
+- **Who can do what:** students issue certificates for their own delivered work; the Bid Desk, Cell Coordinator and Administrator can issue too. Only a Cell Coordinator or Administrator revokes one, always with a reason; the student is told and the activity log keeps it.
+- **Client feedback:** staff create a one-time link (`/feedback/<token>`, valid 30 days; only a hash of the token is stored). The client rates the work once; the feedback appears on the portfolio only after the student opts in.
+
 ### Earnings
 
 <p align="center">
@@ -169,7 +202,7 @@ The deadline state (not started, on track, at risk, overdue, submitted, paused, 
   <img src="assets/diagrams/messages.png" alt="Messaging audiences and replies" width="100%" />
 </p>
 
-Staff message selected students, a tier, a program or everyone; students only reply. The system messages students about allocations, earning decisions and tier changes. The notification bell shows role-aware **"Waiting for you"** counts (earnings to verify, bids to allocate, training to confirm, extension decisions, overdue work) worked out on the server in one small request.
+Staff message selected students, a tier, a program or everyone; students only reply. My Messages has three tabs: **Messages** (private conversations), **Announcements** (shown as cards; important ones are pinned for 14 days) and **Updates** (automatic reminders from the system account). Each tab is grouped by date (Today, This week, Earlier), older items fold away, and Announcements and Updates have **Mark all read**. The system messages students about allocations, earning decisions and tier changes. The notification bell shows role-aware **"Waiting for you"** counts (earnings to verify, bids to allocate, training to confirm, extension decisions, overdue work) worked out on the server in one small request.
 
 ### Status lifecycles
 
@@ -191,6 +224,8 @@ Every status change is a conditional update (`findOneAndUpdate({ …, status: ex
 | Errors | Responses never show database internals |
 | Accountability | Activity log for every sensitive change (who, when, before → after, why) |
 | Privacy | No earnings leaderboard; analytics are aggregate; groups smaller than 5 students are hidden in reports; money is never written to the activity log |
+| Public pages | `/verify`, `/certificate` and `/feedback` are rate-limited, hidden from search engines (`noindex`) and never show money, CGPA or contact details |
+| Installable app | The service worker caches only the offline page and its logo, never pages or API answers, so nobody sees stale or someone else's data |
 
 ## Data model
 
@@ -203,6 +238,7 @@ Every status change is a conditional update (`findOneAndUpdate({ …, status: ex
 - Unique email and registration number per account.
 - `PlatformAccount` stores **identifiers only**, never passwords or tokens.
 - `Activity` records the activity log; `OneTimeCode` stores hashed email codes that expire on their own.
+- `Certificate`: one per delivered project (unique code, can be revoked with a reason). `ClientFeedback`: one-time link stored as a hash, the client's rating and the student's opt-in.
 
 ## Roles
 
@@ -224,7 +260,7 @@ Permissions are defined in [`packages/types/src/permissions.ts`](packages/types/
 
 | Layer | Tools |
 | --- | --- |
-| Frontend | Next.js 15 (App Router), React 19, Tailwind CSS 3, Inter + JetBrains Mono |
+| Frontend | Next.js 15 (App Router), React 19, Tailwind CSS 3, Inter + JetBrains Mono, `qrcode` (certificate QR codes), web app manifest + service worker (installable) |
 | Backend | Express 5, Mongoose, JWT, helmet, bcrypt |
 | Database | MongoDB Atlas (falls back to in-memory demo data in development) |
 | Email | Brevo HTTPS API on the live site; Nodemailer + Gmail on a laptop |
@@ -299,7 +335,7 @@ The account and demo scripts use `MONGODB_URI`, so point it at the database you 
 
 ## Testing and CI
 
-- **288 API tests** run twice: against MongoDB and in demo data mode. They cover access control (401 / 403 / allowed) for every endpoint, race conditions (simultaneous allocations, decisions and sign-up approvals), safeguards, deadlines, earnings integrity, the activity log and more. Tests clean up every record they create.
+- **325 API tests** run twice: against MongoDB and in demo data mode. They cover access control (401 / 403 / allowed) for every endpoint, race conditions (simultaneous allocations, decisions and sign-up approvals), safeguards, deadlines, earnings integrity, the activity log and more. Tests clean up every record they create.
 - **GitHub Actions** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the type check, both test runs and both builds on every pull request and every push to `main`.
 
 ## Deployment
@@ -323,6 +359,7 @@ edRev/
 │   │       ├── scripts/       create-admin, set-password, refresh-demo
 │   │       └── tests/         node:test suites (MongoDB and demo data mode)
 │   └── web/                   Next.js app: pages in app/(workspace)/, screens in components/
+│                              public pages: app/verify, app/certificate, app/feedback
 ├── packages/
 │   ├── types/                 shared types and rules: permissions, tiers, safeguards, sla,
 │   │                          earnings-rules, recommend, activity, signup-catalog
@@ -339,7 +376,7 @@ edRev/
   <img src="assets/diagrams/roadmap.png" alt="Roadmap" width="100%" />
 </p>
 
-**Done:** security hardening, bids and allocation, new look, safeguards and deadline engine, email codes, sign-up details, and the trust features (activity log, smart allocation, notification centre, earnings fraud checks, reports, system status).
+**Done:** security hardening, bids and allocation, new look, safeguards and deadline engine, email codes, sign-up details, and the trust features (activity log, smart allocation, notification centre, earnings fraud checks, reports, system status), dark mode, badges and portfolio, search, delivery certificates with QR verification, client feedback, the installable app, and the Messages / Announcements / Updates tabs.
 
 **Next:** pagination for large lists, files in object storage instead of the database, shared validation schemas, browser (end-to-end) tests, public holidays in working-day counts.
 
